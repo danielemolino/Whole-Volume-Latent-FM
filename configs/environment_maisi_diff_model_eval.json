@@ -1,0 +1,17 @@
+{
+    "data_base_dir_2023": "./preprocessed_samples",
+    "data_base_dir_2025": "./preprocessed_samples",
+    "data_base_dir_BraTS": "./preprocessed_samples",
+    "embedding_base_dir_all": "./latents",
+    "data_base_dir": "/mimer/NOBACKUP/groups/naiss2023-6-336/dataset_shared/SynthRAD2025_dataset/Task1/TH",
+    "embedding_base_dir": "./latents/new_vae_latents_thorax",
+    "model_dir": "./models/train_ct2pet_new",
+    "model_filename": "unet_3d_500.pt",
+    "output_dir": "./predictions",
+    "output_prefix": "unet_3d",
+    "trained_autoencoder_path": "./models/autoencoder_epoch273.pt",
+    "trained_diffusion_path": "models/diff_unet_3d_ddpm.pt",
+    "trained_controlnet_path": "models/controlnet_3d_ddpm.pt",
+    "existing_ckpt_filepath": "./models/unet_maisi.pt", 
+    "_comment":  "./models/unet_maisi.pt"
+}

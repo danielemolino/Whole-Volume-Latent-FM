@@ -1,0 +1,19 @@
+{
+
+    "diffusion_unet_train": {
+        "batch_size": 4,
+        "cache_rate": 0,
+        "lr": 0.0001,
+        "n_epochs": 500,
+        "n_epochs_total": 500,
+        "save_epoch_freq": 20,
+        "freq_to_print": 4,
+        "continue_training_from": null,
+        "warmup_learning_rate": false,
+        "validation_frequency": 20
+    },
+    "diffusion_unet_inference": {
+        "random_seed": 0,
+        "num_inference_steps": 30
+    }
+}

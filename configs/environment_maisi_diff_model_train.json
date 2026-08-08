@@ -1,0 +1,10 @@
+{
+    "data_base_dir": "/mimer/NOBACKUP/groups/naiss2023-6-336/dataset_shared/BraTS/ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData",
+    "embedding_base_dir": "./latents/vae_latents_BraTS",
+    "model_dir": "./models/train_thorax_prova0901",
+    "model_filename": "unet_3d.pt",
+    "output_dir": "./predictions",
+    "output_prefix": "brain",
+    "trained_autoencoder_path": "./models/autoencoder_epoch273.pt",
+    "existing_ckpt_filepath": null
+}
