@@ -1,121 +1,92 @@
+<div align="center">
+
 # Whole-Volume Latent FM
 
-Whole-body volumetric translation in latent space with a single diffusion model across multiple tasks and anatomical districts.
+### Compositional Cross-Modality Translation via Whole-Volume Multitask Latent Flow Matching
 
-This repository contains the codebase behind our SASHIMI paper on whole-volume latent foundation models for medical image translation. The core setup trains one model across heterogeneous translation tasks, with support for single-task runs when needed.
+<p>
+  <a href="#"><img src="https://img.shields.io/badge/SASHIMI-2026-0b7285?style=for-the-badge&labelColor=1a1a1a" alt="SASHIMI 2026"></a>
+  <a href="https://arxiv.org/abs/2608.08135"><img src="https://img.shields.io/badge/arXiv-2608.08135-b31b1b?style=for-the-badge&logo=arxiv&logoColor=white&labelColor=1a1a1a" alt="arXiv"></a>
+  <a href="#"><img src="https://img.shields.io/badge/PyTorch-2.1-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white&labelColor=1a1a1a" alt="PyTorch"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2ea44f?style=for-the-badge&labelColor=1a1a1a" alt="License"></a>
+</p>
 
-## Method
+**Daniele Molino**<sup>1</sup> · **Alessio Zoboli**<sup>1</sup> · **Camillo Maria Caruso**<sup>1</sup> · **Valerio Guarrasi**<sup>3</sup> · **Paolo Soda**<sup>1,2</sup>
 
-The method figure is available here:
+<sub><sup>1</sup> Università Campus Bio-Medico di Roma &nbsp;·&nbsp; <sup>2</sup> Umeå University &nbsp;·&nbsp; <sup>3</sup> UniCamillus</sub>
 
-- [Method Figure (PDF)](assets/method.pdf)
+<p>
+  <a href="https://arxiv.org/abs/2608.08135"><b>Paper</b></a> &nbsp;·&nbsp;
+  <a href="#-method"><b>Method</b></a> &nbsp;·&nbsp;
+  <a href="#-what-joint-training-unlocks"><b>Results</b></a> &nbsp;·&nbsp;
+  <a href="#-supported-tasks"><b>Tasks</b></a> &nbsp;·&nbsp;
+  <a href="#-quickstart"><b>Quickstart</b></a> &nbsp;·&nbsp;
+  <a href="#-citation"><b>Citation</b></a>
+</p>
 
-Once `assets/method.pdf` is added to the GitHub release, this section will point to the final public diagram used in the paper.
+**One flow-matching model. Whole volumes, not patches. Every translation task at once.**
 
-## Model Overview
+</div>
 
-The pipeline is built around three components:
+---
 
-- A volumetric autoencoder that compresses 3D scans into latent tensors.
-- A conditional 3D diffusion model trained in latent space.
-- A multitask routing scheme that supports multiple anatomical districts and modality pairs within the same training framework.
+![method](assets/method.jpg)
 
-The current codebase supports:
+## 🧠 Method
 
-- SynthRAD MRI -> CT
-- BraTS MRI -> MRI
-- SynthRAD CBCT -> CT
+Cross-modality translation is stuck on two coupled habits: models work on 2D slices or 3D patches instead of whole volumes, and each translation task gets its own network. Both come from the same root cause — without a strong volumetric prior, a generative model has to learn *how medical volumes look* and *how to map between modalities* at the same time, which is ill-posed given how scarce paired data is.
 
-The main multitask implementation is in:
+We decouple the two.
 
-- [`scripts/diff_model_train_multitask.py`](scripts/diff_model_train_multitask.py)
-- [`scripts/diff_model_infer_multitask.py`](scripts/diff_model_infer_multitask.py)
+**Stage 1 — latent compression.** A frozen 3D VAE, pretrained on over 55,000 CT and MRI volumes, maps whole scans into a compact latent space. The volumetric prior comes for free, and full-volume processing becomes computationally tractable.
 
-## Repository Layout
+**Stage 2 — latent translation.** Translation reduces to a conditional **flow-matching** problem in that latent space. A target-modality token conditions the model, so a single network covers every task — and supports *compositional* inference by chaining translation steps.
 
-```text
-configs/                 experiment and environment configs
-scripts/                 preprocessing, training, inference, evaluation
-modified_maisi_unet/     local modifications of the MAISI-style UNet components
-```
+A resolution-aware bucketed sampling strategy keeps each volume at its native anatomical scale, with no resampling to a common voxel grid.
 
-The most relevant scripts are:
+---
 
-- `scripts/encoder_VAE_dataset_eval.py`
-  unified preprocessing + latent extraction entrypoint for SynthRAD MRI -> CT, BraTS MRI, and SynthRAD CBCT -> CT.
-- `scripts/diff_model_train_multitask.py`
-  main trainer for multitask and single-task training.
-- `scripts/diff_model_infer_multitask.py`
-  main inference script for multitask and single-task evaluation.
-- `scripts/get_metrics.py`
-  utility script for metric aggregation.
+## 📈 What Joint Training Unlocks
 
-## Supported Tasks
+| | |
+| --- | --- |
+| **Whole volumes > patches** | Whole-volume processing outperforms its patch-based counterpart across all tasks — global anatomical context measurably helps. |
+| **One model instead of N** | The multitask model matches task-specific baselines while replacing a separate network per task. |
+| **Zero-shot to unseen anatomy** | Generalizes to anatomical regions never seen in training, within 0.15 SSIM of the fully supervised model. |
+| **Compositional translation** | Translates along modality/dataset paths that were never directly supervised. |
 
-### SynthRAD Task1
+The last two are the point: they are structurally inaccessible to task-specific models, and they only emerge from joint training over a shared representation.
 
-- `('brain', 'mr', 'ct')`
-- `('pelvis', 'mr', 'ct')`
-- `('headneck', 'mr', 'ct')`
-- `('abdomen', 'mr', 'ct')`
-- `('thorax', 'mr', 'ct')`
+---
 
-### BraTS
+## 🗂 Supported Tasks
 
-Examples already supported in the codebase:
+| Benchmark | Translation | Districts / pairs |
+| --- | --- | --- |
+| **SynthRAD Task 1** | MR → CT | brain · pelvis · head & neck · abdomen · thorax |
+| **SynthRAD Task 2** | CBCT → CT | brain · pelvis · head & neck · thorax |
+| **BraTS** | MRI → MRI | t1n ↔ t1c · t1n ↔ t2w · t2w ↔ t2f |
 
-- `('brats', 't1n', 't1c')`
-- `('brats', 't1c', 't1n')`
-- `('brats', 't1n', 't2w')`
-- `('brats', 't2w', 't1n')`
-- `('brats', 't2w', 't2f')`
-- `('brats', 't2f', 't2w')`
+Tasks are selected at runtime through `--dataset_tasks`, not through per-task config files. The same script runs a single task or joint multitask training — pass one tuple or several.
 
-### SynthRAD Task2
+---
 
-- `('brain', 'cbct', 'ct')`
-- `('pelvis', 'cbct', 'ct')`
-- `('headneck', 'cbct', 'ct')`
-- `('thorax', 'cbct', 'ct')`
+## 🚀 Quickstart
 
-## Environment
+### Environment
 
-The project was developed around:
-
-- Python 3.11
-- PyTorch 2.1
-- MONAI 1.4
-
-Install dependencies with:
+Python 3.11 · PyTorch 2.1 · MONAI 1.4
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Note:
-- `requirements.txt` is intentionally minimal and targets the public multitask translation pipeline described in this README.
+### 1. Latent extraction
 
-## Data Preparation
+Preprocessing and latent extraction share a single entrypoint, `scripts/encoder_VAE_dataset_eval.py`, parameterised by task family.
 
-The repository expects preprocessed volumes and latent tensors to be stored outside version control.
-
-Typical local folders used by the pipeline are:
-
-- `preprocessed_samples/vae_preproc_<region>`
-- `preprocessed_samples/vae_preproc_<region>_cbct`
-- `latents/vae_latents_<region>`
-- `latents/vae_latents_<region>_cbct`
-
-### Latent Extraction
-
-Examples:
-
-```bash
-python scripts/encoder_VAE_dataset_eval.py \
-  --help
-```
-
-SynthRAD MRI -> CT:
+<details>
+<summary><b>SynthRAD MR → CT</b></summary>
 
 ```bash
 python scripts/encoder_VAE_dataset_eval.py \
@@ -125,7 +96,23 @@ python scripts/encoder_VAE_dataset_eval.py \
   --latents-dir ./latents/vae_latents_brain
 ```
 
-BraTS:
+</details>
+
+<details>
+<summary><b>SynthRAD CBCT → CT</b></summary>
+
+```bash
+python scripts/encoder_VAE_dataset_eval.py \
+  --task-family synthrad_cbct_ct \
+  --dataset-root /path/to/synthrad/task2/brain \
+  --preprocessed-dir ./preprocessed_samples/vae_preproc_brain_cbct \
+  --latents-dir ./latents/vae_latents_brain_cbct
+```
+
+</details>
+
+<details>
+<summary><b>BraTS</b></summary>
 
 ```bash
 python scripts/encoder_VAE_dataset_eval.py \
@@ -138,24 +125,11 @@ python scripts/encoder_VAE_dataset_eval.py \
   --ignore-zeros
 ```
 
-SynthRAD CBCT -> CT:
+</details>
 
-```bash
-python scripts/encoder_VAE_dataset_eval.py \
-  --task-family synthrad_cbct_ct \
-  --dataset-root /path/to/synthrad/task2/brain \
-  --preprocessed-dir ./preprocessed_samples/vae_preproc_brain_cbct \
-  --latents-dir ./latents/vae_latents_brain_cbct
-```
+### 2. Training
 
-## Training
-
-The main trainer accepts a list of tasks through `--dataset_tasks`, so the same script can run either:
-
-- a single task, or
-- a joint multitask training setup
-
-### Single-task Example
+**Single task**
 
 ```bash
 python scripts/diff_model_train_multitask.py \
@@ -168,7 +142,7 @@ python scripts/diff_model_train_multitask.py \
   --dataset_tasks "[('brain','cbct','ct')]"
 ```
 
-### Multitask Example
+**Multitask** — just extend the list:
 
 ```bash
 python scripts/diff_model_train_multitask.py \
@@ -181,22 +155,7 @@ python scripts/diff_model_train_multitask.py \
   --dataset_tasks "[('brain','mr','ct'),('pelvis','mr','ct'),('headneck','mr','ct'),('abdomen','mr','ct'),('thorax','mr','ct')]"
 ```
 
-BraTS example:
-
-```bash
-python scripts/diff_model_train_multitask.py \
-  --model_def ./configs/config_maisi_translation.json \
-  --model_config ./configs/config_maisi_diff_model.json \
-  --env_config ./configs/environment_maisi_diff_model_train.json \
-  --num_gpus 1 \
-  --split_mode kfold \
-  --holdout_center A \
-  --dataset_tasks "[('brats','t1n','t1c'),('brats','t2w','t2f')]"
-```
-
-## Inference
-
-Inference uses the same task specification interface:
+### 3. Inference
 
 ```bash
 python scripts/diff_model_infer_multitask.py \
@@ -211,56 +170,75 @@ python scripts/diff_model_infer_multitask.py \
   --dataset_tasks "[('brain','cbct','ct')]"
 ```
 
-Predictions are typically written under:
+Predictions are written to `predictions/models/<model_name>/<dataset_label>/<task_name>/`.
 
-```text
-predictions/models/<model_name>/<dataset_label>/<task_name>/
+Metrics can be aggregated with `scripts/get_metrics.py`.
+
+---
+
+## 📁 Repository Layout
+
+```
+configs/                 experiment and environment configs
+scripts/                 preprocessing, training, inference, evaluation
+modified_maisi_unet/     local modifications of the MAISI-style UNet components
+assets/                  figures
 ```
 
-## Configuration
+| Script | Role |
+| --- | --- |
+| `scripts/encoder_VAE_dataset_eval.py` | Preprocessing + latent extraction for all task families |
+| `scripts/diff_model_train_multitask.py` | Trainer, single-task and multitask |
+| `scripts/diff_model_infer_multitask.py` | Inference and evaluation |
+| `scripts/get_metrics.py` | Metric aggregation |
 
-The public release keeps only the minimal configuration set:
+Datasets, latents, checkpoints and predictions live outside version control. The pipeline expects them under:
 
-- [`configs/config_maisi_translation.json`](configs/config_maisi_translation.json)
-- [`configs/config_maisi_diff_model.json`](configs/config_maisi_diff_model.json)
-- [`configs/environment_maisi_diff_model_train.json`](configs/environment_maisi_diff_model_train.json)
-- [`configs/environment_maisi_diff_model_eval.json`](configs/environment_maisi_diff_model_eval.json)
+```
+preprocessed_samples/vae_preproc_<region>[_cbct]
+latents/vae_latents_<region>[_cbct]
+```
 
-The intended workflow is to edit `environment_maisi_diff_model_train.json` and `environment_maisi_diff_model_eval.json` depending on the dataset locations and output model directory you want to use.
+---
 
-Typical fields to adapt are:
+## ⚙️ Configuration
 
-- `data_base_dir_2023`
-- `data_base_dir_2025`
-- `data_base_dir_BraTS`
-- `embedding_base_dir_all`
-- `preprocessed_base_dir`
-- `model_dir`
-- `trained_autoencoder_path`
-- `existing_ckpt_filepath`
+| File | Purpose |
+| --- | --- |
+| `configs/config_maisi_translation.json` | Model definition |
+| `configs/config_maisi_diff_model.json` | Flow-matching model hyperparameters |
+| `configs/environment_maisi_diff_model_train.json` | Paths and output dirs for training |
+| `configs/environment_maisi_diff_model_eval.json` | Paths and output dirs for evaluation |
 
-The selected task is controlled at runtime through `--dataset_tasks`, not through separate per-task config files.
+In practice you only edit the two `environment_*` files. The fields that matter:
 
-## Pretrained Components
+`data_base_dir_2023` · `data_base_dir_2025` · `data_base_dir_BraTS` · `embedding_base_dir_all` · `preprocessed_base_dir` · `model_dir` · `trained_autoencoder_path` · `existing_ckpt_filepath`
 
-The autoencoder weights are not redistributed in this repository.
+---
 
-For the public release, the intended setup is to download the pretrained autoencoder from the MAISI ecosystem and point:
+## 🧩 Pretrained Components
 
-- `trained_autoencoder_path`
+The 3D VAE weights are not redistributed here. Download the pretrained autoencoder from the [MAISI ecosystem](https://github.com/Project-MONAI/tutorials/tree/main/generation/maisi) and point `trained_autoencoder_path` to the checkpoint in your environment JSON.
 
-to the corresponding checkpoint in the environment JSON.
+---
 
-We gratefully acknowledge the MAISI and MONAI teams for releasing the underlying generative components that made this work possible.
+## 📝 Citation
 
-## Notes
+```bibtex
+@inproceedings{molino2026compositional,
+  title     = {Compositional Cross-Modality Translation via Whole-Volume Multitask Latent Flow Matching},
+  author    = {Molino, Daniele and Zoboli, Alessio and Caruso, Camillo Maria and Guarrasi, Valerio and Soda, Paolo},
+  booktitle = {Simulation and Synthesis in Medical Imaging (SASHIMI), MICCAI Workshop},
+  year      = {2026}
+}
+```
 
-- This is a research codebase. Several scripts reflect intermediate experimental branches kept for reproducibility.
-- Large assets such as datasets, latents, checkpoints, predictions, and Slurm logs are intentionally not part of the GitHub-facing code release.
-- For a clean public release, the main path to follow is:
-  latent extraction -> multitask training -> multitask inference
-- The intended public VAE entrypoint is `scripts/encoder_VAE_dataset_eval.py`.
+---
 
-## Citation
+## 🙏 Acknowledgements
 
-If you use this repository, please cite the corresponding SASHIMI paper. A BibTeX entry can be added here once the final citation block is fixed for the public release.
+Built on the generative components released by the **MAISI** and **MONAI** teams — [MAISI tutorials](https://github.com/Project-MONAI/tutorials/tree/main/generation/maisi).
+
+## 📬 Contact
+
+**Daniele Molino** — [daniele.molino@unicampus.it](mailto:daniele.molino@unicampus.it)
